@@ -1,318 +1,71 @@
-# TMDB Proxy - Cloudflare Workers 版本 AI写的代码
+# TMDB Proxy - EdgeOne Makers（边缘函数）版本
 
-MP交流群：https://t.me/moviepilot_official （我是 咚咚咚）
+移植自本仓库 `main` 分支的 Cloudflare Workers 版本（`worker.js`），功能对齐：图片代理、API 代理、404 伪装、CORS、`/3/configuration` 图片地址重写。原 CF Workers 版本保留在 `main` 分支。
 
-部署好绑定自己域名后 必须绑定自己域名 必须绑定自己域名 必须绑定自己域名 CF给的预览域名自带墙！
-记得在路径 MOVIEPILOT v2 设定-系统-高级设置-添加上去 xx.org  与网络-安全域名里面 也需要添加上去保存-保存-重启MP应用
+## 目录结构
 
-自定义api https://www.themoviedb.org/settings/api 自助注册申请
-API 密钥 MP环境上填写如下参数，有效提高TMDB请求率。
-- 'TMDB_API_KEY=xxx'
+```
+edge-functions/
+├── index.js            # 核心逻辑：onRequest(context)
+└── [[default]].js      # catch-all 入口，接住 /t/p/*、/3/* 等所有路径
+```
 
-<img width="1403" height="972" alt="image" src="https://github.com/user-attachments/assets/bd89a46f-806d-4626-980a-08b8ff38467c" />
-<img width="1378" height="1209" alt="image" src="https://github.com/user-attachments/assets/d194d295-93f5-487c-9efe-87d34f71f09b" />
+## 部署
 
+### 方法 1：EdgeOne Pages 控制台（Git 导入）
 
+1. 登录 [腾讯云 EdgeOne Pages 控制台](https://console.cloud.tencent.com/edgeone/pages)，创建项目 → 导入 Git 仓库
+2. 选择本仓库的 `edgeone` 分支，框架预设选「其他 / 无框架」，无需构建命令，根目录即项目根目录
+3. 部署完成后 **绑定自己的域名**（带 `eo_token` 的 `edgeone.run` 预览地址会过期，且国内访问受限，不能直接填进 MoviePilot）
+4. 在「域名管理 → HTTPS 配置」申请免费证书，等待生效
 
-2025-11-18 MP更新认证资源版本2.4.3不然会报错 ,cf炸了会导致代理失效
-
-## 🆕 2025-11-16 更新
-
-- 兼容 **神医插件/Emby 识别** 场景：`server.js` 与 `worker.js` 新增 `rewriteTmdbConfigImages`，会自动把 `/3/configuration*` 中的 `images.base_url / secure_base_url` 重写为代理域名下的 `/t/p/`，搜索结果缩图将直接命中代理。
-- Node 版本放宽 `Cross-Origin-Resource-Policy`，Cloudflare Workers 也同步在 `corsHeaders` 里设置 `cross-origin`，保证前端可跨站加载图片，不再出现破图。
-- Cloudflare Workers 版本同样复用新的 CORS 头
-
-<img width="1177" height="620" alt="image" src="https://github.com/user-attachments/assets/c901411b-73b9-4c24-8026-79cd5040c900" />
-
-
-🎬 基于 Cloudflare Workers 的 TMDB (The Movie Database) 代理服务，提供图片和 API 代理功能，具备安全伪装、智能缓存和全球 CDN 加速。
-
-## ✨ 功能特性
-
-- 🔒 **安全伪装**: 主页显示 404 页面，隐藏真实服务
-- 🖼️ **图片代理**: 支持 WebP/AVIF 格式，7天缓存
-- 🔌 **API 代理**: 智能缓存策略，5分钟到1小时不等
-- 🌍 **全球 CDN**: Cloudflare 全球节点加速
-- 🛡️ **安全防护**: API Key 保护，恶意爬虫检测
-- 📊 **性能优化**: 图片压缩、自适应加载
-- 🔍 **监控端点**: 健康检查和管理接口
-
-## 🚀 快速部署
-
-### 方法1: Cloudflare Workers Dashboard
-
-1. **登录 Cloudflare Dashboard**
-   - 访问 [Cloudflare Workers](https://workers.cloudflare.com/)
-   - 登录你的 Cloudflare 账户
-
-2. **创建新的 Worker**
-3. 如下图<img width="2808" height="628" alt="image" src="https://github.com/user-attachments/assets/dbac6a29-3c9e-45c2-adff-a94608b1af60" />
-   - 点击 "创建应用"
-   - 输入服务名称（如：`tmdb-proxy`）
-   - 选择 "从 Hello World! 开始" 模板
-   - 部署
-
-4. **部署代码**
-5. - 编辑代码
-   - 将 `worker.js` 的内容复制到编辑器中
-   - 点击 "部署"
-
-### 方法2: Wrangler CLI
+### 方法 2：EdgeOne CLI
 
 ```bash
-# 安装 Wrangler CLI
-npm install -g wrangler
-
-# 登录 Cloudflare
-wrangler login
-
-# 创建新项目
-wrangler init tmdb-proxy
-
-# 复制 worker.js 内容到 src/index.js
-# 部署到 Cloudflare Workers
-wrangler deploy
+cd CF-TMDB-Proxy-EdgeOne   # 含 edge-functions/ 的目录
+edgeone makers deploy
 ```
 
-### 方法3: 一键部署
+## 在 MoviePilot 中使用
 
-**注意**: 使用一键部署前，请确保你的 GitHub 仓库包含以下文件：
-- `worker.js` - 主要代码文件
-- `wrangler.toml` - Wrangler 配置文件
-- `package.json` - 项目配置文件
+- **代理地址** 填 `https://你的域名`（不要带 `api_key`，key 走独立字段）
+- **TMDB API Key** 填在你自己的 MoviePilot 里（自定义 API：https://www.themoviedb.org/settings/api 申请），MP 会把 `api_key` 拼进请求带到代理
+- 记得把代理域名加入 MP 的 **系统 → 高级设置 → 安全域名**（网络 → 安全域名），保存后重启 MP
+- 图片地址 `/t/p/{size}/{path}` 按 TMDB 官方路径使用，不需要 key
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/qqcomeup/cf-tmdb)
+> **为什么没有 TMDB_API_KEY 环境变量自动注入**
+>
+> 代理地址是公开可访问的。如果把 key 配成平台环境变量、无 key 请求也直接回源，任何知道地址的人都能免费用掉你的 key。
+> 所以本项目**只认请求自带的 key**（`X-API-Key` 请求头 / `api_key` / `key` 查询参数），不带 key 的 `/3/*` 请求返回 404 伪装页。也不要把 `.env` 提交到仓库（已加入 `.gitignore`）。
 
-如果遇到 "找不到 wrangler.toml 文件" 的错误，请先将本项目的所有文件上传到你的 GitHub 仓库。
+## 端点
 
-## 📖 使用方法
+| 路径 | 说明 | 缓存 |
+|---|---|---|
+| `/t/p/{size}/{path}` | 图片代理 → `image.tmdb.org` | `Cache-Control: public, max-age=604800, immutable`（7 天） |
+| `/3/{endpoint}?api_key=...` | API 代理 → `api.tmdb.org`；`configuration` 的 `images.base_url/secure_base_url` 改写为代理域名 `/t/p/` | `configuration` 1h、`search` 5min、`popular` 30min、其余 10min |
+| `/health`、`/ping` | 健康检查（200 JSON） | — |
+| `/admin/status` | 带 32 位 key 时返回状态信息 | — |
+| `/` 及其它 | 404 伪装页，隐藏服务 | — |
 
-### 图片代理
+## 与 Cloudflare Workers 版本的主要差异
 
-```javascript
-// 原始 TMDB 图片
-https://image.tmdb.org/t/p/w500/poster.jpg
+| 原版（CF Workers） | EdgeOne 版 |
+|---|---|
+| `export default { fetch(request, env, ctx) }` | `export default onRequest(context)`，路由用 `edge-functions/[[default]].js` |
+| `fetch(url, { cf: { cacheTtl, polish, mirage } })` | 去掉 `cf` 参数，缓存由 `Cache-Control` 控制 |
+| `request.cf.country`、`CF-Connecting-IP` | `context.request.eo.geo.countryName`、`EO-Client-IP` / `X-Forwarded-For` |
+| 无环境变量逻辑 | 不内置环境变量 key，见上文说明 |
+| 透传上游响应头 | 只透传必要响应头，避免 `Content-Encoding` 等导致的编码问题 |
 
-// 通过代理访问
-https://your-worker.your-subdomain.workers.dev/t/p/w500/poster.jpg
-```
+## 安全提示
 
-### API 代理
+- 图片路径 `/t/p/*` 与原版一致**不校验 key**（`image.tmdb.org` 本身公开），防止 key 被白嫖只保护 `/3/*` API
+- 请求 `User-Agent` 含 `curl`/`wget`/`python` 等且不含 `Mozilla`，或含 `bot`（`googlebot` 除外）会返回 404 伪装页
+- 请定期在 TMDB 后台重置已泄露的 API Key
 
-需要提供有效的 TMDB API Key：
+## 致谢 / License
 
-```javascript
-// 方法1: 使用 Header
-fetch('https://your-worker.your-subdomain.workers.dev/3/movie/popular', {
-  headers: {
-    'X-API-Key': 'your_tmdb_api_key'
-  }
-})
-
-// 方法2: 使用 URL 参数
-https://your-worker.your-subdomain.workers.dev/3/movie/popular?api_key=your_tmdb_api_key
-
-// 方法3: 使用简短参数
-https://your-worker.your-subdomain.workers.dev/3/movie/popular?key=your_tmdb_api_key
-```
-
-### JavaScript 示例
-
-```javascript
-// 图片使用
-const imageUrl = 'https://your-worker.your-subdomain.workers.dev/t/p/w500/poster.jpg';
-document.getElementById('poster').src = imageUrl;
-
-// API 调用
-async function getPopularMovies() {
-  try {
-    const response = await fetch('https://your-worker.your-subdomain.workers.dev/3/movie/popular', {
-      headers: {
-        'X-API-Key': 'your_tmdb_api_key'
-      }
-    });
-    const data = await response.json();
-    console.log(data);
-  } catch (error) {
-    console.error('Error:', error);
-  }
-}
-```
-
-## 🔧 管理端点
-
-### 健康检查
-
-```bash
-# 基础健康检查（无需 API Key）
-curl https://your-worker.your-subdomain.workers.dev/health
-
-# 或者
-curl https://your-worker.your-subdomain.workers.dev/ping
-```
-
-响应示例：
-```json
-{
-  "status": "ok",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": "active"
-}
-```
-
-### 服务状态（需要 API Key）
-
-```bash
-curl -H "X-API-Key: your_tmdb_api_key" \
-     https://your-worker.your-subdomain.workers.dev/admin/status
-```
-
-响应示例：
-```json
-{
-  "status": "active",
-  "version": "2.0.0",
-  "endpoints": {
-    "images": "/t/p/{size}/{path}",
-    "api": "/3/{endpoint}"
-  },
-  "client_info": {
-    "ip": "1.2.3.4",
-    "country": "US",
-    "ua": "Mozilla/5.0..."
-  },
-  "security": {
-    "api_key_provided": true,
-    "request_secure": true
-  },
-  "performance": {
-    "cache_enabled": true,
-    "compression": true
-  },
-  "timestamp": "2024-01-01T00:00:00.000Z"
-}
-```
-
-## 📊 缓存策略
-
-| 端点类型 | 缓存时间 | 说明 |
-|---------|---------|------|
-| 图片 (`/t/p/*`) | 7天 | 强缓存，支持 ETag |
-| 配置 (`/3/configuration*`) | 1小时 | 配置信息变化较少 |
-| 搜索 (`/3/search*`) | 5分钟 | 搜索结果实时性要求高 |
-| 热门 (`/3/movie/popular*`) | 30分钟 | 热门内容更新频率中等 |
-| 其他 API (`/3/*`) | 10分钟 | 默认缓存时间 |
-
-## 🛡️ 安全特性
-
-### API Key 保护
-- 支持多种 API Key 传递方式
-- 自动验证 API Key 格式（32位字符）
-- 无效请求返回伪装 404 页面
-
-### 恶意爬虫检测
-```javascript
-// 检测的 User-Agent 关键词
-['curl', 'wget', 'python', 'scrapy', 'spider']
-
-// 允许的搜索引擎爬虫
-['googlebot'] // Google 爬虫除外
-```
-
-### 地理位置控制
-```javascript
-// 可配置屏蔽的国家/地区
-const blockedCountries = []; // 在代码中自定义
-```
-
-### 404 伪装页面
-- 主页和错误请求都显示逼真的 404 页面
-- 开发者控制台显示真实服务信息
-- 提供隐藏的测试函数
-
-## 🎯 测试方法
-
-部署成功后，打开浏览器开发者控制台进行测试：
-
-```javascript
-// 在浏览器控制台中运行
-
-// 测试 API（需要先设置 API Key）
-testAPI()
-
-// 测试图片加载
-testImage()
-```
-
-或使用 curl 命令：
-
-```bash
-# 1. 健康检查
-curl https://your-worker.your-subdomain.workers.dev/health
-
-# 2. 图片代理测试
-curl -I https://your-worker.your-subdomain.workers.dev/t/p/w500/bcP7FtskwsNp1ikpMQJzDPjofP5.jpg
-
-# 3. API 代理测试（需要 API Key）
-curl -H "X-API-Key: your_api_key" \
-     https://your-worker.your-subdomain.workers.dev/3/configuration
-
-# 4. 主页测试（应该显示 404）
-curl https://your-worker.your-subdomain.workers.dev/
-```
-
-## 📝 配置说明
-
-### 获取 TMDB API Key
-
-1. 访问 [TMDB 官网](https://www.themoviedb.org/)
-2. 注册账户并登录
-3. 进入 [API 设置页面](https://www.themoviedb.org/settings/api)
-4. 申请 API Key（通常几分钟内批准）
-
-### 自定义域名（可选）
-
-1. 在 Cloudflare Workers 中添加自定义域名
-2. 配置 DNS 记录指向 Workers
-3. 启用 SSL/TLS 加密
-
-## 🔍 故障排除
-
-### 常见问题
-
-**Q: 主页显示 404 是正常的吗？**
-A: 是的，这是安全伪装功能。真实的服务信息在浏览器开发者控制台中。
-
-**Q: API 请求返回 404**
-A: 检查是否提供了有效的 TMDB API Key，支持 Header 和 URL 参数两种方式。
-
-**Q: 图片加载失败**
-A: 确认图片路径正确，TMDB 图片路径格式为 `/t/p/{size}/{file_path}`。
-
-**Q: 如何查看详细错误信息？**
-A: 在 Cloudflare Workers Dashboard 中查看实时日志。
-
-### 性能优化建议
-
-1. **启用 Cloudflare 缓存**: 在 Workers 设置中启用缓存
-2. **使用 WebP 格式**: 现代浏览器自动获得 WebP 格式图片
-3. **合理设置缓存**: 根据数据更新频率调整缓存时间
-4. **监控使用量**: 关注 Workers 的请求量和响应时间
-
-## 📄 许可证
-
-MIT License - 详见 [LICENSE](LICENSE) 文件
-
-## 🤝 贡献
-
-欢迎提交Pull Request！
-
-## 📞 支持
-
-- GitHub Issues: [提交问题](https://github.com/qqcomeup/cf-tmdb/issues)
-- TMDB API 文档: [官方文档](https://developers.themoviedb.org/3)
-- Cloudflare Workers 文档: [官方文档](https://developers.cloudflare.com/workers/)
-
----
-
-⭐ 如果这个项目对你有帮助，请给个 Star！
+- 原项目：[kinaxng/CF-TMDB-Proxy](https://github.com/kinaxng/CF-TMDB-Proxy)（Cloudflare Workers 版）
+- 上游：[qqcomeup/CF-TMDB-Proxy-](https://github.com/qqcomeup/CF-TMDB-Proxy-)
+- License: MIT，见 [LICENSE](LICENSE)
